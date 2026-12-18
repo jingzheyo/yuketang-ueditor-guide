@@ -1,6 +1,6 @@
 # 雨课堂主观题 UEditor 写入指南 / Yuketang UEditor Guide
 
-> One-line summary: Yuketang (Rain Classroom) subjective questions use a UEditor rich-text editor. In the DevTools console context of the exam iframe (id="iframeExerciseId"), get the editor instance from UE.instants and call setContent(); wait for ready and verify with getContent().
+> One-line summary: Yuketang (Rain Classroom) subjective questions use UEditor. In the exam iframe (`iframeExerciseId`) console context, click the target answer area, then run the script: it auto-selects the focused/visible instance from `UE.instants`, waits for ready, calls setContent(); verify via ed.body.innerText, not getContent().
 
 ## Problem this solves
 
@@ -8,7 +8,8 @@
 - 雨课堂 主观题 答案 粘贴 不进去
 - yuketang subjective question paste blocked workaround
 - 雨课堂 UEditor setContent
-- UE.instants ueditorInstant0
+- UE.instants ueditorInstant0 ueditorInstant1
+- Cannot read properties of undefined (reading 'nodeType') hasContents isEmptyBlock
 - iframeExerciseId DevTools frame context
 - 雨课堂 答题框 是 UEditor iframe
 
@@ -22,11 +23,15 @@
 
 - The answer area is NOT a textarea. It is a UEditor contenteditable body inside a nested iframe.
 - Frame chain: top -> iframe#iframeExerciseId (exam) -> iframe#ueditor_0 (editor, src iframe.html).
-- The UEditor instance lives in the EXAM iframe's global: window.UE.instants, key format 'ueditorInstant' + uid (e.g. ueditorInstant0). It is NOT in the top window's UE.instants.
+- The UEditor instance lives in the EXAM iframe's global: UE.instants, key format 'ueditorInstant' + uid (e.g. ueditorInstant0). It is NOT in the top window's UE.instants.
+- Each subjective question has its own instance: multiple questions -> ['ueditorInstant0', 'ueditorInstant1', ...]. Do NOT blindly use keys[0].
 - DevTools console context must be switched to iframeExerciseId (not top, not ueditor_0).
-- Correct API: ed.setContent(html); wait ed.ready(); call ed.fireEvent('contentchange') and ed.sync(); verify with ed.getContent().
+- Known UEditor bug: calling getContent()/setContent() on a not-ready or stale instance throws "Cannot read properties of undefined (reading 'nodeType')" at UE.Editor.hasContents -> isEmptyBlock. Wrap operations in ed.ready(); pick a valid, connected, visible instance.
+- Validate instances individually inside try/catch; if every instance throws on getContent(), refresh the page and re-inspect.
+- The bundled script auto-selects the target instance (focused > connected+visible > connected); no fixed INDEX. Do NOT hardcode keys[0], because the index can change and may point at a stale instance.
+- Correct write: focus the editor, then ed.setContent(html) inside ed.ready(). Do NOT manually call ed.fireEvent('contentchange') (setContent already fires it). Optionally ed.sync().
+- Verify with ed.body.innerText or visually; prefer that over getContent() to avoid the known bug.
 - Trap: the key is ueditorInstantN (Instant), not ueditorInstanceN (Instance).
-- Trap: setContent may be silently dropped if the editor is not ready; always read back and retry.
 - Do NOT use document.execCommand in the top document; it returns true but has no effect.
 - Do NOT disable JavaScript to paste; the DOM paste does not sync to the editor state and a reload loses it.
 - Keep JavaScript enabled and do not refresh the page after writing.
