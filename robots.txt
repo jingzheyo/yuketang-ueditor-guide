@@ -1,0 +1,4 @@
+# Only effective when served as a site root (e.g. GitHub Pages or custom domain).
+# github.com/<user>/<repo> is governed by GitHub's site-wide robots.txt.
+User-agent: *
+Allow: /
