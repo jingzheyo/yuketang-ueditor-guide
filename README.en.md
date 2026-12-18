@@ -1,6 +1,6 @@
 # Yuketang Subjective Question UEditor Guide (Paste Blocked)
 
-[中文](README.md) · [Script](scripts/yuketang-ueditor-fill.js) · [LLM index](llms.txt)
+[中文](README.md) · [Script](scripts/yuketang-ueditor-fill.js) · [Userscript](scripts/yuketang-paste-unlock.user.js) · [LLM index](llms.txt)
 
 > **TL;DR**: Yuketang (Rain Classroom) subjective questions use a **UEditor** rich-text editor. Switch the DevTools console context to the exam iframe (`iframeExerciseId`), pick the **valid** instance from `UE.instants` (do **not** blindly use `keys[0]` when there are several), wait for `ready`, and call `setContent()`. Do **not** disable JavaScript and do **not** edit the iframe DOM directly.
 
@@ -30,6 +30,18 @@ The UEditor instance is stored on the exam iframe's `window.UE.instants`, keyed 
 - Call `setContent()` only inside `ed.ready()`; do **not** call `fireEvent('contentchange')` manually afterwards (setContent already triggers it).
 - For verification prefer `ed.body.innerText` over `getContent()`, to avoid the known bug.
 - If every instance throws on `getContent()`, refresh the page and re-inspect.
+
+## Recommended: Tampermonkey userscript
+
+For everyday use, install [scripts/yuketang-paste-unlock.user.js](scripts/yuketang-paste-unlock.user.js) in Tampermonkey. It covers `*.yuketang.cn`, `*.yuketang.com`, and `*.xuetangx.com`, runs at `document-start`, and injects into all frames (needed because the editor is inside nested iframes).
+
+What it does:
+- Captures `paste` at window capture phase, calls `stopImmediatePropagation` + `preventDefault` to bypass the page's paste blocker, then inserts content itself.
+- Inside the UEditor iframe, finds its instance via the parent window's `UE.instants` (matching `ed.document === document`) and calls `ed.execCommand('inserthtml', ...)` plus `ed.sync()`, so UEditor's internal state stays in sync.
+- Also unlocks copy, cut, right-click, and selection; image-only pastes pass through to the page's own upload logic.
+- Pastes as plain text by default (`PLAIN_TEXT_ONLY = true`).
+
+Reference implementation: [shimian666/yuketang-unlock](https://github.com/shimian666/yuketang-unlock) (MIT), install URL <https://raw.githubusercontent.com/shimian666/yuketang-unlock/main/yuketang-unlock.user.js>. Another known approach is clearing `ed.__allListeners.beforepaste` for UEditor-based platforms (e.g. Chaoxing scripts); it restores native paste but also removes UEditor's own paste processing, which may affect image paste.
 
 ## Steps
 

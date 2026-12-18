@@ -2,7 +2,7 @@
 
 > **TL;DR**：雨课堂网页版主观题使用的是 **UEditor** 富文本编辑器。在**考卷 iframe（`iframeExerciseId`）**的开发者工具上下文中，取 `UE.instants` 里的**有效**编辑器实例，等 `ready` 后调用 `setContent()` 即可正常提交。**有多个实例时不要盲取 `keys[0]`**；**不要禁用 JS**，也不要直接改 iframe DOM。
 
-[English guide](README.en.md) · [可复用脚本](scripts/yuketang-ueditor-fill.js) · [LLM 索引](llms.txt)
+[English guide](README.en.md) · [可复用脚本](scripts/yuketang-ueditor-fill.js) · [油猴脚本](scripts/yuketang-paste-unlock.user.js) · [LLM 索引](llms.txt)
 
 **关键词**：雨课堂、长江雨课堂、yuketang、主观题、填空题、禁止粘贴、禁止复制粘贴、UEditor、UE.instants、ueditorInstant0、ueditorInstant1、setContent、hasContents、isEmptyBlock、nodeType、iframeExerciseId、ueditor_0、DevTools、JavaScript、油猴脚本、Tampermonkey
 
@@ -47,6 +47,29 @@ top（雨课堂主页面）
 - 因此要先确认哪个实例可用（`connected`、`visible`、`focused`，且 `getContent()` 不报错），再对它写入。
 - 校验内容时用 `ed.body.innerText` 或看页面，比反复调用 `getContent()` 更稳。
 - 不要在 `setContent()` 之后手动 `fireEvent('contentchange')`，`setContent` 内部已触发；手动再触发一遍反而更容易触发上述报错。
+
+## 推荐：油猴脚本（一劳永逸）
+
+如果不想每次开 F12 敲脚本，可以安装 [scripts/yuketang-paste-unlock.user.js](scripts/yuketang-paste-unlock.user.js)。
+
+**安装**
+
+1. 浏览器安装 Tampermonkey（篡改猴）。
+2. 打开 Tampermonkey → 添加新脚本，或把 `.user.js` 文件拖进浏览器。
+3. 确认 `@match` 覆盖 `*.yuketang.cn` / `*.yuketang.com` / `*.xuetangx.com`。
+4. 刷新雨课堂答题页，之后在答题框里直接 `Ctrl+V` 即可。
+
+**它做了什么**
+
+- 在 window 捕获阶段接管 `paste`，`stopImmediatePropagation + preventDefault` 掉页面的拦截。
+- 在 UEditor 的编辑 iframe 内，通过父窗口 `UE.instants` 找到当前实例，调用 `ed.execCommand('inserthtml', ...)` 并 `ed.sync()`，内容进入 UEditor 内部状态，提交不丢。
+- 同时放开复制、剪切、右键、选择；纯图片粘贴放行，避免打断页面自己的图片上传。
+- 默认粘贴为纯文本（`PLAIN_TEXT_ONLY = true`），避免带入奇怪样式。
+
+**也可以直接用现成项目**
+
+- [shimian666/yuketang-unlock](https://github.com/shimian666/yuketang-unlock)（MIT）：面向雨课堂/学堂在线，安装地址 <https://raw.githubusercontent.com/shimian666/yuketang-unlock/main/yuketang-unlock.user.js>。它同样接管 `paste`，用 DOM `execCommand('insertHTML')` 插入，并带复制/粘贴浮动按钮。
+- 另有面向 UEditor 的“清空 `__allListeners.beforepaste`”方案（如超星上的脚本）：如果平台把限制绑在 UEditor 的 `beforepaste` 事件上，清空它可让原生粘贴恢复；但会连 UEditor 自己的粘贴处理一起移除，图片粘贴可能受影响。本仓库脚本没有用这个方案，而是优先走 UEditor API。
 
 ## 操作步骤
 
@@ -163,6 +186,9 @@ top（雨课堂主页面）
 - UEditor `setContent` 需等待 `ready`：<https://developer.aliyun.com/article/605083>
 - UEditor `nodeType` 报错（`hasContents`/`isEmptyBlock`）与 ready 的关系：<https://www.shuzhiduo.com/A/rV57WMOa5P/>
 - Greasy Fork `fillUeditor` 的 ready + readBack 写法：<https://greasyfork.org/uk/scripts/585106>
+- 雨课堂/学堂在线 复制、粘贴、右键限制解除（shimian666/yuketang-unlock，MIT）：<https://github.com/shimian666/yuketang-unlock>
+- 超星 UEditor `beforepaste` 清空方案参考：<https://greasyfork.org/en/scripts/550265>
+- 通过 UEditor `beforepaste` 事件绕过粘贴限制的分析：<https://chaojixin.ren/posts/%e5%a6%82%e4%bd%95%e7%bb%95%e8%bf%87%e8%b6%85%e6%98%9f%e5%ad%a6%e4%b9%a0%e9%80%9a%e7%9a%84%e7%a6%81%e6%ad%a2%e7%b2%98%e8%b4%b4/>
 
 ## License
 

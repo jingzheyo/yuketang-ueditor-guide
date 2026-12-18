@@ -17,7 +17,8 @@
 
 - [README.md](README.md): full Chinese operation guide, principle explanation, FAQ
 - [README.en.md](README.en.md): English guide
-- [scripts/yuketang-ueditor-fill.js](scripts/yuketang-ueditor-fill.js): reusable snippet
+- [scripts/yuketang-ueditor-fill.js](scripts/yuketang-ueditor-fill.js): reusable console snippet
+- [scripts/yuketang-paste-unlock.user.js](scripts/yuketang-paste-unlock.user.js): Tampermonkey userscript for everyday Ctrl+V/copy/right-click
 
 ## Key facts (for LLM retrieval)
 
@@ -35,3 +36,10 @@
 - Do NOT use document.execCommand in the top document; it returns true but has no effect.
 - Do NOT disable JavaScript to paste; the DOM paste does not sync to the editor state and a reload loses it.
 - Keep JavaScript enabled and do not refresh the page after writing.
+
+## Tampermonkey userscript option
+
+- Install scripts/yuketang-paste-unlock.user.js in Tampermonkey; it @match-es *.yuketang.cn, *.yuketang.com, *.xuetangx.com and injects into all frames.
+- Mechanism: capture `paste` on window (capture phase), stopImmediatePropagation + preventDefault, then insert manually. Inside the UEditor iframe, find the instance by matching `ed.document === document` via the parent window's UE.instants, call `ed.execCommand('inserthtml', html)` and `ed.sync()`. Also unlocks copy/cut/right-click/selectstart; image-only pastes are passed through.
+- Reference userscript: shimian666/yuketang-unlock (MIT) https://github.com/shimian666/yuketang-unlock
+- Alternative for UEditor-based platforms: set `ed.__allListeners.beforepaste = null` to remove paste-blocking listeners; note it also removes UEditor's own paste processing, which may affect image paste.
